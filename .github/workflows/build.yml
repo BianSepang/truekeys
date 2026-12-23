@@ -76,10 +76,19 @@ jobs:
         env:
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: link.exe
         run: cargo build --release --target x86_64-pc-windows-msvc
+      # The exe ships with the stand-in DLL beside it (src/payload.rs): rename it to the name the
+      # exe looks for and zip the pair, as the README promises users.
+      - name: Package (exe + stand-in DLL)
+        shell: pwsh
+        run: |
+          $release = "installer/target/x86_64-pc-windows-msvc/release"
+          Copy-Item "target/standin/x86_64-pc-windows-msvc/release/truekeys_runtime.dll" "$release/truekeys.dll"
+          $ver = (Select-String -Path installer/Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          Compress-Archive -Path "$release/truekeys.exe", "$release/truekeys.dll" -DestinationPath "truekeys-$ver-windows.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: installer-windows
-          path: installer/target/x86_64-pc-windows-msvc/release/truekeys.exe
+          path: truekeys-*-windows.zip
 
   release:
     # A version tag (v0.2.0 ...) publishes both installers as a release.
@@ -96,6 +105,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/installer-windows/truekeys.exe
+            artifacts/installer-windows/truekeys-*-windows.zip
             artifacts/installer-linux/truekeys
           generate_release_notes: true
